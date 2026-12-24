@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
+import { ALL_SCOPE, cleanFinishes, cleanStyles, FINISHES, landingSlug, STYLES } from "./lib/decor";
 import { makeCardLoader, normalize } from "./lib/products";
 import { seoOut } from "./lib/seo";
 import { readSettings } from "./lib/settings";
@@ -146,6 +147,9 @@ export const productBySlug = query({
       isFeatured: p.isFeatured,
       warrantyMonths: p.warrantyMonths ?? null,
       specs: p.specs,
+      finishes: cleanFinishes(p.finishes),
+      installation: p.installation ?? null,
+      styles: cleanStyles(p.styles),
       categoryId: (p.categoryId as string | undefined) ?? null,
       brandId: (p.brandId as string | undefined) ?? null,
       metaTitle: p.metaTitle ?? null,
@@ -196,6 +200,10 @@ const listingArgs = {
   maxPrice: v.optional(v.number()),
   inStock: v.optional(v.boolean()),
   onSale: v.optional(v.boolean()),
+  /** Decor filters (convex/lib/decor.ts). */
+  finish: v.optional(v.string()),
+  style: v.optional(v.string()),
+  installation: v.optional(v.string()),
   sort: sortValidator,
   page: v.optional(v.number()),
 };
@@ -209,6 +217,10 @@ type Filters = {
   maxPrice?: number;
   inStock?: boolean;
   onSale?: boolean;
+  finish?: string;
+  installation?: string;
+  /** Products of the chosen style: their own style, or placed in a look of that style. */
+  styleIds?: Set<string>;
 };
 
 function matches(p: Doc<"products">, f: Filters) {
@@ -220,7 +232,19 @@ function matches(p: Doc<"products">, f: Filters) {
   if (f.minPrice != null && p.price < f.minPrice) return false;
   if (f.maxPrice != null && p.price > f.maxPrice) return false;
   if (f.terms?.length && !f.terms.every((t) => p.searchText.includes(t))) return false;
+  if (f.finish && !(p.finishes ?? []).includes(f.finish)) return false;
+  if (f.installation && p.installation !== f.installation) return false;
+  if (f.styleIds && !f.styleIds.has(p._id)) return false;
   return true;
+}
+
+/** Product id → styles: the product's own styles plus the style of each active look it is in. */
+async function stylesByProduct(ctx: QueryCtx, products: Doc<"products">[]) {
+  const map = new Map<string, Set<string>>();
+  const add = (id: string, s: string) => (map.get(id) ?? map.set(id, new Set()).get(id)!).add(s);
+  for (const p of products) for (const s of cleanStyles(p.styles)) add(p._id, s);
+  for (const l of await ctx.db.query("looks").collect()) if (l.isActive) for (const h of l.hotspots) add(h.productId, l.style);
+  return map;
 }
 
 const searchTerms = (q?: string) => (q ? normalize(q).split(/\s+/).filter(Boolean).slice(0, 6) : undefined);
@@ -232,6 +256,7 @@ export const listProducts = query({
     const all = await activeProducts(ctx);
     const brands = await ctx.db.query("brands").collect();
 
+    const styles = await stylesByProduct(ctx, all);
     const base: Filters = {
       categoryIds: a.categoryId ? new Set([a.categoryId, ...(a.includeChildCategories ?? [])]) : undefined,
       brandId: a.brandId,
@@ -239,10 +264,18 @@ export const listProducts = query({
       inStock: a.inStock,
       onSale: a.onSale,
     };
+    const decor: Filters = {
+      finish: a.finish,
+      installation: a.installation,
+      styleIds: a.style ? new Set([...styles].filter(([, s]) => s.has(a.style!)).map(([id]) => id)) : undefined,
+    };
     const brandIds = a.brandSlugs?.length ? new Set(brands.filter((b) => a.brandSlugs!.includes(b.slug)).map((b) => b._id as string)) : undefined;
-    const filtered = all.filter((p) => matches(p, { ...base, brandIds, minPrice: a.minPrice, maxPrice: a.maxPrice }));
-    // Facets ignore the brand and price filters so users can multi-select brands
-    const facetSet = all.filter((p) => matches(p, base));
+    const filtered = all.filter((p) => matches(p, { ...base, ...decor, brandIds, minPrice: a.minPrice, maxPrice: a.maxPrice }));
+    // Brand and price facets ignore the brand and price filters so users can multi-select brands;
+    // each decor facet counts with the other decor filters applied.
+    const facetSet = all.filter((p) => matches(p, { ...base, ...decor }));
+    const decorCount = (skip: keyof Filters, test: (p: Doc<"products">) => boolean) =>
+      all.filter((p) => matches(p, { ...base, ...decor, [skip]: undefined }) && test(p)).length;
 
     const sorted = filtered.sort((x, y) => {
       switch (a.sort) {
@@ -276,6 +309,9 @@ export const listProducts = query({
           .map((b) => ({ id: b._id as string, name: b.name, slug: b.slug, count: counts.get(b._id)! })),
         minPrice: prices.length ? Math.min(...prices) : 0,
         maxPrice: prices.length ? Math.max(...prices) : 0,
+        finishes: FINISHES.map((f) => ({ value: f, count: decorCount("finish", (p) => (p.finishes ?? []).includes(f)) })).filter((f) => f.count > 0),
+        styles: STYLES.map((st) => ({ value: st, count: decorCount("styleIds", (p) => styles.get(p._id)?.has(st) ?? false) })).filter((f) => f.count > 0),
+        installations: (["encastrable", "pose-libre"] as const).map((i) => ({ value: i, count: decorCount("installation", (p) => p.installation === i) })).filter((f) => f.count > 0),
       },
     };
   },
@@ -398,33 +434,57 @@ export const storefront = query({
 export { categoryOut, brandOut };
 
 /**
- * Pool of the budget search: every ACTIVE product in stock with a price, in a compact shape.
- * The solver (src/lib/budget) runs on the server for the first render and in the browser afterwards.
+ * "Assorti avec" on a product page: products of OTHER categories sharing one of its finishes,
+ * in stock, nearest price first. Empty when the product's finish is unknown.
  */
-export const budgetPool = query({
+export const matching = query({
+  args: { productId: v.string() },
+  handler: async (ctx, { productId }) => {
+    const id = ctx.db.normalizeId("products", productId);
+    const self = id ? await ctx.db.get(id) : null;
+    const finishes = cleanFinishes(self?.finishes);
+    if (!self || !finishes.length) return { finishes, items: [] };
+    const cats = new Map((await ctx.db.query("categories").collect()).map((c) => [c._id as string, c]));
+    const rootOf = (cid?: string) => {
+      const c = cid ? cats.get(cid) : undefined;
+      return c?.parentId ? (c.parentId as string) : (c?._id as string | undefined);
+    };
+    const selfRoot = rootOf(self.categoryId);
+    const list = (await activeProducts(ctx))
+      .filter((p) => p._id !== self._id && p.stock > 0 && p.categoryId && p.categoryId !== self.categoryId && (p.finishes ?? []).some((f) => finishes.includes(f as never)))
+      // Same room (parent category) first: an inox oven goes with an inox hob before an inox kettle.
+      .sort((a, b) => Number(rootOf(b.categoryId) === selfRoot) - Number(rootOf(a.categoryId) === selfRoot) || Math.abs(a.price - self.price) - Math.abs(b.price - self.price));
+    // One product per category, so the row shows a matching set rather than five kettles.
+    const seen = new Set<string>();
+    const picked = list.filter((p) => (seen.has(p.categoryId!) ? false : (seen.add(p.categoryId!), true))).slice(0, 8);
+    return { finishes, items: await Promise.all(picked.map(makeCardLoader(ctx))) };
+  },
+});
+
+/**
+ * Every decor landing page that has at least one product: /deco/<scope>-<finish>[-encastrable],
+ * scope = "electromenager" or a category slug (its own products and its sub-categories').
+ */
+export const decorLandings = query({
   args: {},
   handler: async (ctx) => {
     const cats = new Map((await ctx.db.query("categories").collect()).filter((c) => c.isActive).map((c) => [c._id as string, c]));
-    const brands = new Map((await ctx.db.query("brands").collect()).map((b) => [b._id as string, b]));
-    return (await activeProducts(ctx))
-      .filter((p) => p.stock > 0 && p.price > 0 && p.categoryId && cats.has(p.categoryId))
-      .map((p) => {
-        const cat = cats.get(p.categoryId!)!;
-        const img = p.images[0];
-        return {
-          id: p._id as string,
-          slug: p.slug,
-          name: p.name,
-          nameAr: p.nameAr ?? null,
-          price: p.price,
-          compareAtPrice: p.compareAtPrice ?? null,
-          category: cat.slug,
-          brand: p.brandId ? (brands.get(p.brandId)?.name ?? null) : null,
-          inStock: p.stock > 0,
-          maxQuantity: Math.min(p.stock, 10),
-          image: img ? { key: img.key, alt: img.alt ?? null } : null,
-          salesCount: p.salesCount,
-        };
-      });
+    const counts = new Map<string, { count: number; updatedAt: number }>();
+    const bump = (key: string, at: number) => {
+      const e = counts.get(key) ?? { count: 0, updatedAt: 0 };
+      counts.set(key, { count: e.count + 1, updatedAt: Math.max(e.updatedAt, at) });
+    };
+    for (const p of await activeProducts(ctx)) {
+      const c = p.categoryId ? cats.get(p.categoryId) : undefined;
+      const parent = c?.parentId ? cats.get(c.parentId) : undefined;
+      const scopes = [ALL_SCOPE, ...(c ? [c.slug] : []), ...(parent ? [parent.slug] : [])];
+      for (const finish of cleanFinishes(p.finishes)) {
+        for (const scope of scopes) {
+          bump(landingSlug({ scope, finish, builtIn: false }), p.updatedAt);
+          if (p.installation === "encastrable") bump(landingSlug({ scope, finish, builtIn: true }), p.updatedAt);
+        }
+      }
+    }
+    return [...counts].map(([key, v]) => ({ key, ...v })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
   },
 });

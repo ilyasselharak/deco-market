@@ -5,7 +5,8 @@ import { CategoryRow } from "@/components/store/category-row";
 import { MobileMenu } from "@/components/store/mobile-menu";
 import { AccountButton } from "@/components/store/account-button";
 import { LanguageSwitch } from "@/components/store/language-switch";
-import { BudgetLink } from "@/components/budget/budget-link";
+import { Link } from "@/i18n/client";
+import { getDictionary } from "@/i18n/server";
 import { localName } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
 import { getNavCategories } from "@/server/queries/catalog";
@@ -15,6 +16,7 @@ import { getCategoryCovers } from "@/server/queries/storefront";
 /** Logo, a wide search and the shopper's own things; below, all the categories in plain sight. */
 export async function Header() {
   const [categories, covers, settings, locale] = await Promise.all([getNavCategories(), getCategoryCovers(), getSettings(), getLocale()]);
+  const t = await getDictionary(locale);
   const nav = categories.map((c) => ({
     id: c.id,
     slug: c.slug,
@@ -36,7 +38,7 @@ export async function Header() {
           <div className="ms-auto flex items-center gap-0.5">
             <LanguageSwitch withIcon={false} className="me-1 hidden px-2 py-2 text-[15px] hover:underline sm:inline-flex" />
             <span className="max-sm:hidden"><AccountButton /></span>
-            <BudgetLink className="mx-1 max-lg:hidden" />
+            <Link href="/ambiances" className="mx-1 inline-flex h-10 items-center rounded-full bg-brand px-4 text-[15px] font-semibold text-primary-foreground hover:bg-brand-strong max-lg:hidden">{t.looks.short}</Link>
             <CartButton />
           </div>
         </div>

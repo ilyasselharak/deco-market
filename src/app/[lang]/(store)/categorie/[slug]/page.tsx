@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageBand } from "@/components/store/page-band";
-import { budgetPath, isRoom } from "@/lib/budget/rooms";
-import { formatPrice } from "@/lib/money";
+import { FinishSwatch } from "@/components/looks/finish-swatch";
+import { FINISHES, landingSlug, MIN_INDEXABLE } from "@convex/lib/decor";
+import { getDecorLandings } from "@/server/queries/looks";
 import { ProductDescription } from "@/components/store/product-description";
 import { ProductListing } from "@/components/store/product-listing";
 import { Link } from "@/i18n/client";
@@ -51,7 +52,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[la
 export default async function CategoryPage({ params, searchParams }: PageProps<"/[lang]/categorie/[slug]">) {
   const { slug } = await params;
   const sp = await searchParams;
-  const [category, nav, locale] = await Promise.all([getCategoryBySlug(slug), getNavCategories(), getLocale()]);
+  const [category, nav, locale, landings] = await Promise.all([getCategoryBySlug(slug), getNavCategories(), getLocale(), getDecorLandings()]);
   if (!category) notFound();
   const t = await getDictionary(locale);
 
@@ -66,9 +67,9 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   const longText = locale === "ar" ? meta.descriptionAr : meta.longDescription;
   const h1 = locale === "ar" ? name : meta.h1 || name;
 
-  // The budget room this category belongs to: links to its combinations (/budget/<amount>/<room>).
-  const roomSlug = category.parent?.slug ?? category.slug;
-  const room = isRoom(roomSlug) && roomSlug !== "toute-la-maison" ? roomSlug : null;
+  // Decor landing pages of this category (/deco/<category>-<finish>) that have enough products.
+  const counts = new Map(landings.map((l) => [l.key, l.count]));
+  const finishes = FINISHES.map((finish) => ({ finish, key: landingSlug({ scope: category.slug, finish, builtIn: false }) })).filter((f) => (counts.get(f.key) ?? 0) >= MIN_INDEXABLE);
   const crumbs = [
     ...(category.parent ? [{ name: localName(locale, category.parent), path: `/categorie/${category.parent.slug}` }] : []),
     { name, path: `/categorie/${category.slug}` },
@@ -82,21 +83,23 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
             <ul className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 scrollbar-none sm:mx-0 sm:flex-wrap sm:px-0">
               {category.children.map((c) => (
                 <li key={c.id} className="shrink-0">
-                  <Link href={`/categorie/${c.slug}`} className="inline-flex h-11 items-center rounded-full bg-white px-4 text-[15px] font-medium hover:bg-fluo">{localName(locale, c)}</Link>
+                  <Link href={`/categorie/${c.slug}`} className="inline-flex h-11 items-center rounded-full bg-white px-4 text-[15px] font-medium hover:bg-lilas">{localName(locale, c)}</Link>
                 </li>
               ))}
             </ul>
           </nav>
         ) : null}
       </PageBand>
-      {room ? (
+      {finishes.length ? (
         <div className="border-b bg-background">
-          <nav aria-label={t.budget.filterLabel} className="container-page flex items-center gap-3 overflow-x-auto py-3 scrollbar-none">
-            <span className="shrink-0 text-[15px] font-semibold">{t.budget.categoryStrip}</span>
-            <ul dir="ltr" className="flex gap-2">
-              {[2000, 5000, 10000, 20000].map((a) => (
-                <li key={a} className="shrink-0">
-                  <Link href={budgetPath(a, room)} className="price inline-flex h-10 items-center rounded-md border-2 border-ink/15 px-3 text-[15px] font-semibold tabular-nums hover:border-ink hover:bg-fluo">{formatPrice(a * 100, locale)}</Link>
+          <nav aria-label={t.decor.finishLabel} className="container-page flex items-center gap-3 overflow-x-auto py-3 scrollbar-none">
+            <span className="shrink-0 text-[15px] font-semibold">{t.decor.finishLabel}</span>
+            <ul className="flex gap-2">
+              {finishes.map((f) => (
+                <li key={f.key} className="shrink-0">
+                  <Link href={`/deco/${f.key}`} className="inline-flex h-10 items-center gap-2 rounded-full border-2 border-ink/15 ps-1.5 pe-3 text-[15px] font-medium hover:border-ink">
+                    <FinishSwatch finish={f.finish} className="size-6" /> {t.decor.finishes[f.finish]}
+                  </Link>
                 </li>
               ))}
             </ul>

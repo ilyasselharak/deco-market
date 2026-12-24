@@ -10,12 +10,12 @@ export type StaticPage = { title: string; metaTitle?: string; description: strin
  */
 export const STATIC_PAGES: Record<string, StaticPage> = {
   "a-propos": {
-    title: "À propos de Market Electro",
-    description: "Market Electro, boutique marocaine d'électroménager : notre mission, nos engagements et notre service.",
+    title: "À propos de Deco Casa",
+    description: "Deco Casa, boutique marocaine d'électroménager : notre mission, nos engagements et notre service.",
     sections: [
       {
         body: [
-          "Market Electro est une boutique en ligne d'électroménager au Maroc. Elle part de votre somme : vous dites combien vous voulez mettre et pour quelle pièce, et le site vous montre les appareils et les combinaisons qui tiennent dans ce budget, avec le total et ce qui reste. Vous changez un appareil si vous voulez, puis vous commandez toute la combinaison.",
+          "Deco Casa est une boutique en ligne d'électroménager au Maroc. Présentée par DECOR STYLE, elle montre les appareils dans des pièces mises en scène : une cuisine moderne, une cuisine beldi, une buanderie, un salon, une chambre. Vous touchez un appareil pour voir son prix, vous le changez pour un modèle assorti si vous voulez, puis vous commandez un appareil ou toute l'ambiance.",
         ],
       },
       {
@@ -32,7 +32,7 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
   "livraison-retours": {
     title: "Livraison & retours",
     metaTitle: "Livraison, paiement à la livraison et retours",
-    description: "Comment se passent la livraison, le paiement à la livraison et les retours chez Market Electro.",
+    description: "Comment se passent la livraison, le paiement à la livraison et les retours chez Deco Casa.",
     sections: [
       {
         heading: "Livraison",
@@ -60,7 +60,7 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
 
   contact: {
     title: "Contactez-nous",
-    description: "Contactez le service client Market Electro par téléphone, WhatsApp ou email.",
+    description: "Contactez le service client Deco Casa par téléphone, WhatsApp ou email.",
     sections: [
       {
         body: [
@@ -72,11 +72,11 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
   },
   "conditions-generales": {
     title: "Conditions générales de vente",
-    description: "Conditions générales de vente de la boutique en ligne Market Electro.",
+    description: "Conditions générales de vente de la boutique en ligne Deco Casa.",
     sections: [
-      { heading: "1. Objet", body: ["Les présentes conditions régissent les ventes conclues sur le site Market Electro entre Market Electro et toute personne effectuant un achat."] },
+      { heading: "1. Objet", body: ["Les présentes conditions régissent les ventes conclues sur le site Deco Casa entre Deco Casa et toute personne effectuant un achat."] },
       { heading: "2. Prix", body: ["Les prix sont indiqués en dirhams marocains toutes taxes comprises. Les frais de livraison sont précisés avant la validation de la commande."] },
-      { heading: "3. Commande", body: ["La commande est confirmée par téléphone par notre service client. Market Electro se réserve le droit d'annuler toute commande en cas d'indisponibilité ou d'informations erronées."] },
+      { heading: "3. Commande", body: ["La commande est confirmée par téléphone par notre service client. Deco Casa se réserve le droit d'annuler toute commande en cas d'indisponibilité ou d'informations erronées."] },
       { heading: "4. Paiement", body: ["Le paiement s'effectue en espèces à la livraison."] },
       { heading: "5. Livraison et retours", body: ["Voir la page Livraison & retours."] },
       { heading: "6. Droit applicable", body: ["Les présentes conditions sont soumises au droit marocain, notamment la loi n° 31-08 édictant des mesures de protection du consommateur."] },
@@ -84,7 +84,7 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
   },
   confidentialite: {
     title: "Politique de confidentialité",
-    description: "Comment Market Electro collecte et protège vos données personnelles.",
+    description: "Comment Deco Casa collecte et protège vos données personnelles.",
     sections: [
       {
         body: [

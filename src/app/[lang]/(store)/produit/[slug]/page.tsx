@@ -18,11 +18,10 @@ import { getDictionary, getLocale } from "@/i18n/server";
 import { getProductBySlug, getRelatedProducts } from "@/server/queries/catalog";
 import { getSettings } from "@/server/queries/settings";
 import { getSeoSettings } from "@/server/queries/seo";
-import { getBudgetPool } from "@/server/queries/storefront";
-import { getCategoryNames } from "@/server/queries/budget";
-import { GoesWith } from "@/components/budget/goes-with";
-import { budgetAround, roomOfCategory, ROOM_SLOTS } from "@/lib/budget/rooms";
-import { poolFor } from "@/lib/budget/types";
+import { getLooksForProduct, getMatching } from "@/server/queries/looks";
+import { LookCard } from "@/components/looks/look-card";
+import { FinishSwatch } from "@/components/looks/finish-swatch";
+import { landingSlug } from "@convex/lib/decor";
 import { keywordList, productJsonLd, urlFor } from "@/lib/seo";
 import { localizedMetadata } from "@/lib/seo-server";
 import { imageUrl } from "@/lib/images";
@@ -68,7 +67,7 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/produit
   const [product, locale] = await Promise.all([getProductBySlug(slug), getLocale()]);
   if (!product) notFound();
 
-  const [related, settings, seo, t, budgetPool] = await Promise.all([getRelatedProducts(product.id, product.categoryId, product.brandId), getSettings(), getSeoSettings(), getDictionary(locale), getBudgetPool()]);
+  const [related, settings, seo, t, inLooks, matching] = await Promise.all([getRelatedProducts(product.id, product.categoryId, product.brandId), getSettings(), getSeoSettings(), getDictionary(locale), getLooksForProduct(product.id), getMatching(product.id)]);
   const meta = product.seo;
   const ar = locale === "ar";
   const name = localName(locale, product);
@@ -93,11 +92,12 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/produit
   ];
 
   const figures = factsOf(product);
-  // "Ce qui va avec": the product as the budget search sees it, and the products of its room.
-  const room = product.category ? roomOfCategory(product.category.slug) : null;
-  const asPoolItem = budgetPool.find((p) => p.id === product.id) ?? null;
-  const roomPool = room ? poolFor(budgetPool, ROOM_SLOTS[room].map((s) => s.category)) : [];
-  const categoryNames = room && asPoolItem ? await getCategoryNames(locale) : {};
+  // Decor facts: only what the product's data says (finish/installation read from its name, style set by the owner).
+  const decorChips = [
+    ...product.finishes.map((f) => ({ key: `f-${f}`, label: t.decor.finishes[f], swatch: f as string | null, href: product.category ? `/deco/${landingSlug({ scope: product.category.slug, finish: f, builtIn: false })}` : null })),
+    ...(product.installation ? [{ key: "inst", label: t.decor.installations[product.installation], swatch: null, href: null }] : []),
+    ...product.styles.map((st) => ({ key: `s-${st}`, label: fmt(t.looks.style, { style: t.decor.styles[st] }), swatch: null, href: null })),
+  ];
   const facts = [
     { icon: Truck, label: freeShipping ? t.product.freeDelivery : t.trust.deliveryTitle, hint: freeShipping ? t.trust.deliveryTitle : t.product.deliveryByCity },
     ...(settings.codEnabled ? [{ icon: Wallet, label: t.product.cod, hint: t.trust.codText }] : []),
@@ -144,6 +144,19 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/produit
             ) : null}
             <h1 className="display mt-1 text-[1.75rem] leading-[1.14]! sm:text-[2.4rem]">{ar ? name : meta.h1 || name}</h1>
             {short ? <p className="mt-3 leading-7 text-muted-foreground sm:text-[17px]">{short}</p> : null}
+            {decorChips.length ? (
+              <ul className="mt-4 flex flex-wrap gap-2" aria-label={t.decor.finishLabel}>
+                {decorChips.map((c) => (
+                  <li key={c.key}>
+                    {c.href ? (
+                      <Link href={c.href} className="inline-flex h-9 items-center gap-2 rounded-full border border-ink/20 ps-1.5 pe-3 text-sm font-medium hover:border-ink">{c.swatch ? <FinishSwatch finish={c.swatch} /> : null}{c.label}</Link>
+                    ) : (
+                      <span className="inline-flex h-9 items-center gap-2 rounded-full bg-pale px-3 text-sm font-medium">{c.label}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
             {figures.length ? (
               <div className="mt-5 rounded-md bg-pale p-4 sm:p-5">
@@ -184,7 +197,23 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/produit
         </div>
 
       </div>
-      {room && asPoolItem ? <div className="mt-10 sm:mt-14"><GoesWith product={asPoolItem} pool={roomPool} defaultAmount={budgetAround(product.price)} categoryNames={categoryNames} /></div> : null}
+      {inLooks.length ? (
+        <section className="mt-10 bg-pale py-10 sm:mt-14 sm:py-14" aria-labelledby="in-looks-title">
+          <div className="container-page">
+            <h2 id="in-looks-title" className="display text-[1.7rem] sm:text-[2.2rem]">{t.looks.inLooksTitle}</h2>
+            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4">
+              {inLooks.slice(0, 4).map((l) => <li key={l.id}><LookCard look={l} count={l.count} t={t} locale={locale} /></li>)}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+      {matching.items.length ? (
+        <section className="container-page pt-10 sm:pt-14" aria-labelledby="matching-title">
+          <h2 id="matching-title" className="display text-[1.7rem] sm:text-[2.2rem]">{t.looks.matchingTitle}</h2>
+          <p className="mt-1 text-muted-foreground">{fmt(t.looks.matchingText, { finish: matching.finishes.map((f) => t.decor.finishes[f]).join(locale === "ar" ? "، " : ", ") })}</p>
+          <div className="mt-5"><ProductRail products={matching.items} /></div>
+        </section>
+      ) : null}
       <div className="container-page">
         <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-12 sm:mt-16 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <div className="space-y-12">

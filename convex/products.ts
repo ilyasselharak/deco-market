@@ -3,6 +3,7 @@ import type { Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx } from "./_generated/server";
 import { requireStaff, type AppUser } from "./lib/auth";
 import { fail } from "./lib/errors";
+import { cleanFinishes, cleanStyles, isInstallation } from "./lib/decor";
 import { buildSearchText, opt } from "./lib/products";
 import { recordSlugRedirect } from "./lib/seo";
 import { faqEntry, movementReason, productImage, productStatus } from "./schema";
@@ -29,6 +30,9 @@ const productInput = v.object({
   images: v.array(productImage),
   metaTitle: v.optional(v.union(v.string(), v.null())),
   metaDescription: v.optional(v.union(v.string(), v.null())),
+  finishes: v.optional(v.array(v.string())),
+  installation: v.optional(v.union(v.string(), v.null())),
+  styles: v.optional(v.array(v.string())),
 });
 
 export async function logMovement(
@@ -79,6 +83,10 @@ export const save = mutation({
       images: data.images.map((i) => ({ ...i, alt: opt(i.alt) })),
       metaTitle: opt(data.metaTitle),
       metaDescription: opt(data.metaDescription),
+      // Decor: known values only; empty = unknown.
+      finishes: cleanFinishes(data.finishes).length ? cleanFinishes(data.finishes) : undefined,
+      installation: isInstallation(data.installation) ? data.installation : undefined,
+      styles: cleanStyles(data.styles).length ? cleanStyles(data.styles) : undefined,
       updatedAt: Date.now(),
     };
     const searchText = await buildSearchText(ctx, fields);
@@ -115,6 +123,10 @@ export const remove = mutation({
       return { removedKeys: [] as string[] };
     }
     for (const m of await ctx.db.query("inventoryMovements").withIndex("by_product", (q) => q.eq("productId", p._id)).collect()) await ctx.db.delete(m._id);
+    // Take the product out of the looks it was placed in.
+    for (const l of await ctx.db.query("looks").collect()) {
+      if (l.hotspots.some((h) => h.productId === p._id)) await ctx.db.patch(l._id, { hotspots: l.hotspots.filter((h) => h.productId !== p._id), updatedAt: Date.now() });
+    }
     await ctx.db.delete(p._id);
     return { removedKeys: p.images.map((i) => i.key) };
   },

@@ -5,7 +5,7 @@ export const TAGS = {
   catalog: "catalog",
   settings: "settings",
   seo: "seo",
-  budget: "budget",
+  landing: "landing",
 } as const;
 
 /** Expire cached storefront data immediately after an admin mutation. */

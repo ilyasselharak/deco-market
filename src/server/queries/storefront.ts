@@ -57,6 +57,8 @@ export async function getProductCards(ids: string[]): Promise<ProductCardData[]>
       brand: null,
       category: null,
       facts: [],
+      finishes: [],
+      installation: null,
       images: p.images.map((i) => ({ key: i.key, alt: null, altAr: null, width: null, height: null })),
     }));
   }
@@ -82,26 +84,6 @@ export const getCategoryCovers = buildSafe(
       return Object.fromEntries(entries);
     },
     ["category-covers", V],
-    CACHE,
-  ),
-);
-
-export type BudgetPoolItem = FunctionReturnType<typeof api.catalog.budgetPool>[number];
-
-/** Every product the budget search may propose (ACTIVE, in stock, in a category). */
-export const getBudgetPool = buildSafe(
-  "budgetPool",
-  unstable_cache(
-    async (): Promise<BudgetPoolItem[]> => {
-      try {
-        return await publicQuery(api.catalog.budgetPool, {});
-      } catch (err) {
-        if (isBuilding()) throw err;
-        logger.warn("budget pool unavailable", { err: String(err) });
-        return [];
-      }
-    },
-    ["budget-pool", V],
     CACHE,
   ),
 );

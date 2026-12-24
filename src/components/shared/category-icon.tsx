@@ -35,16 +35,6 @@ export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   house: House,
 };
 
-/** Icon of each budget room (same names as the room categories). */
-export const ROOM_ICONS: Record<string, LucideIcon> = {
-  cuisine: ChefHat,
-  linge: WashingMachine,
-  "salon-tv": Tv,
-  "climatisation-chauffage": AirVent,
-  "petit-electromenager": Blend,
-  "toute-la-maison": House,
-};
-
 export function CategoryIcon({ name, className }: { name?: string | null; className?: string }) {
   const Icon = (name && CATEGORY_ICONS[name]) || Package;
   return <Icon className={className} aria-hidden />;

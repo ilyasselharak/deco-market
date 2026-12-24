@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-// Market Electro data model. Prices are integers in centimes (MAD × 100).
+// Deco Casa data model. Prices are integers in centimes (MAD × 100).
 // Users, sessions and accounts live in the Better Auth component (convex/betterAuth).
 
 export const productStatus = v.union(v.literal("DRAFT"), v.literal("ACTIVE"), v.literal("ARCHIVED"));
@@ -291,6 +291,14 @@ export default defineSchema({
     sourceSyncedAt: v.optional(v.number()),
     /** LOCAL demo data seeded from Electro Darna's public storefront (catalogImport:demoSeed). Never in production. */
     demoSeed: v.optional(v.boolean()),
+    /**
+     * Decor fields (convex/lib/decor.ts). Finish and installation are read from the product's own
+     * name/specs at import, editable in Admin; empty = unknown (never guessed). Style is only set
+     * by the owner.
+     */
+    finishes: v.optional(v.array(v.string())),
+    installation: v.optional(v.union(v.literal("encastrable"), v.literal("pose-libre"))),
+    styles: v.optional(v.array(v.string())),
     /** Lower-cased name + sku + brand + category, for search. */
     searchText: v.string(),
     updatedAt: v.number(),
@@ -329,12 +337,50 @@ export default defineSchema({
     .index("by_phone", ["phone"]),
 
   /**
-   * Texts of a budget landing page /budget/<amount>/<room> (Admin → Pages budget).
-   * Every field is optional: empty = the text generated from the amount and the room.
+   * A look ("ambiance"): a room picture (built-in illustration or uploaded photo, shown 4:3) with
+   * hotspots in % of the picture, each linked to a product (Admin → Ambiances).
    */
-  budgetPages: defineTable({
-    amount: v.number(),
-    room: v.string(),
+  looks: defineTable({
+    slug: v.string(),
+    title: v.string(),
+    titleAr: v.optional(v.string()),
+    /** moderne | classique | beldi | minimal (owner's choice). */
+    style: v.string(),
+    /** Optional dominant finish: swaps keep it. */
+    finish: v.optional(v.string()),
+    intro: v.optional(v.string()),
+    introAr: v.optional(v.string()),
+    metaTitle: v.optional(v.string()),
+    metaTitleAr: v.optional(v.string()),
+    metaDescription: v.optional(v.string()),
+    metaDescriptionAr: v.optional(v.string()),
+    background: v.union(
+      v.object({ kind: v.literal("illustration"), id: v.string() }),
+      v.object({ kind: v.literal("image"), key: v.string(), alt: v.optional(v.string()) }),
+    ),
+    hotspots: v.array(
+      v.object({
+        id: v.string(),
+        productId: v.id("products"),
+        x: v.number(),
+        y: v.number(),
+        /** Width (% of the scene) of the product cut-out drawn in the room; 0/empty = dot only. */
+        w: v.optional(v.number()),
+      }),
+    ),
+    position: v.number(),
+    isActive: v.boolean(),
+    /** Created by catalogImport:demoSeed (LOCAL demo only). */
+    demoSeed: v.optional(v.boolean()),
+    updatedAt: v.number(),
+  }).index("by_slug", ["slug"]),
+
+  /**
+   * Texts of a decor landing page /deco/<scope>-<finish>[-encastrable] (Admin → Pages déco).
+   * Every field is optional: empty = the generated text.
+   */
+  landingTexts: defineTable({
+    key: v.string(),
     title: v.optional(v.string()),
     titleAr: v.optional(v.string()),
     metaDescription: v.optional(v.string()),
@@ -344,7 +390,7 @@ export default defineSchema({
     intro: v.optional(v.string()),
     introAr: v.optional(v.string()),
     updatedAt: v.number(),
-  }).index("by_amount_room", ["amount", "room"]),
+  }).index("by_key", ["key"]),
 
   /** Store-wide (no categoryId) or category-wide FAQ entries, shown on product pages. */
   faqs: defineTable({

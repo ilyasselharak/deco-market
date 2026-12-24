@@ -1,4 +1,5 @@
 import type { ListingParams, SortOption } from "@/server/queries/catalog";
+import { isFinish, isInstallation, isStyle } from "@convex/lib/decor";
 
 export type SearchParamsRecord = Record<string, string | string[] | undefined>;
 
@@ -16,6 +17,10 @@ export function parseListingParams(sp: SearchParamsRecord): ListingParams & { ha
   const sort = first(sp.tri) as SortOption | undefined;
   const page = Number.parseInt(first(sp.page) ?? "1", 10);
   const q = first(sp.q)?.trim().slice(0, 80);
+  // Decor filters: ?finition=inox&style=beldi&pose=encastrable (known values only).
+  const finish = first(sp.finition);
+  const style = first(sp.style);
+  const installation = first(sp.pose);
   const params: ListingParams = {
     brandSlugs: brands.length ? brands : undefined,
     minPrice: Number.isFinite(min) && min > 0 ? Math.round(min * 100) : undefined,
@@ -25,10 +30,13 @@ export function parseListingParams(sp: SearchParamsRecord): ListingParams & { ha
     sort: sort && SORTS.includes(sort) ? sort : undefined,
     page: Number.isFinite(page) && page > 0 ? Math.min(page, 500) : 1,
     q: q || undefined,
+    finish: isFinish(finish) ? finish : undefined,
+    style: isStyle(style) ? style : undefined,
+    installation: isInstallation(installation) ? installation : undefined,
   };
   return {
     ...params,
     // Pagination is not a filter: /categorie/x?page=2 is self-canonical and indexable.
-    hasFilters: Boolean(params.brandSlugs || params.minPrice || params.maxPrice || params.inStock || params.onSale || params.sort),
+    hasFilters: Boolean(params.brandSlugs || params.minPrice || params.maxPrice || params.inStock || params.onSale || params.sort || params.finish || params.style || params.installation),
   };
 }

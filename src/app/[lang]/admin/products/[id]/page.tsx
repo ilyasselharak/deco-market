@@ -5,6 +5,7 @@ import { ProductRowActions } from "../product-row-actions";
 import { getAdminProduct, getTaxonomyOptions } from "@/server/queries/admin";
 import { requireStaffPage } from "@/lib/session";
 import { toDirhams } from "@/lib/money";
+import { cleanFinishes, cleanStyles, isInstallation } from "@convex/lib/decor";
 
 export const metadata = { title: "Modifier le produit" };
 
@@ -43,6 +44,9 @@ export default async function EditProductPage({ params }: PageProps<"/[lang]/adm
           images: product.images.map((i) => ({ id: i.id, key: i.key, thumbKey: i.thumbKey, alt: i.alt ?? "", width: i.width, height: i.height, size: i.size, mimeType: i.mimeType })),
           metaTitle: product.metaTitle ?? "",
           metaDescription: product.metaDescription ?? "",
+          finishes: cleanFinishes(product.finishes),
+          installation: isInstallation(product.installation) ? product.installation : null,
+          styles: cleanStyles(product.styles),
         }}
       />
     </>

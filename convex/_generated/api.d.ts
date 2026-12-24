@@ -9,7 +9,6 @@
  */
 
 import type * as admin from "../admin.js";
-import type * as budgetPages from "../budgetPages.js";
 import type * as catalog from "../catalog.js";
 import type * as catalogImport from "../catalogImport.js";
 import type * as crons from "../crons.js";
@@ -17,19 +16,24 @@ import type * as delivery from "../delivery.js";
 import type * as electrodarna from "../electrodarna.js";
 import type * as faq from "../faq.js";
 import type * as http from "../http.js";
+import type * as landingTexts from "../landingTexts.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_categoryRules from "../lib/categoryRules.js";
 import type * as lib_cloudinary from "../lib/cloudinary.js";
+import type * as lib_decor from "../lib/decor.js";
 import type * as lib_delivery from "../lib/delivery.js";
+import type * as lib_demoLooks from "../lib/demoLooks.js";
 import type * as lib_description from "../lib/description.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_facts from "../lib/facts.js";
+import type * as lib_looks from "../lib/looks.js";
 import type * as lib_products from "../lib/products.js";
 import type * as lib_roleGuard from "../lib/roleGuard.js";
 import type * as lib_seo from "../lib/seo.js";
 import type * as lib_seoRules from "../lib/seoRules.js";
 import type * as lib_settings from "../lib/settings.js";
 import type * as lib_slug from "../lib/slug.js";
+import type * as looks from "../looks.js";
 import type * as orders from "../orders.js";
 import type * as products from "../products.js";
 import type * as seed from "../seed.js";
@@ -47,7 +51,6 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
-  budgetPages: typeof budgetPages;
   catalog: typeof catalog;
   catalogImport: typeof catalogImport;
   crons: typeof crons;
@@ -55,19 +58,24 @@ declare const fullApi: ApiFromModules<{
   electrodarna: typeof electrodarna;
   faq: typeof faq;
   http: typeof http;
+  landingTexts: typeof landingTexts;
   "lib/auth": typeof lib_auth;
   "lib/categoryRules": typeof lib_categoryRules;
   "lib/cloudinary": typeof lib_cloudinary;
+  "lib/decor": typeof lib_decor;
   "lib/delivery": typeof lib_delivery;
+  "lib/demoLooks": typeof lib_demoLooks;
   "lib/description": typeof lib_description;
   "lib/errors": typeof lib_errors;
   "lib/facts": typeof lib_facts;
+  "lib/looks": typeof lib_looks;
   "lib/products": typeof lib_products;
   "lib/roleGuard": typeof lib_roleGuard;
   "lib/seo": typeof lib_seo;
   "lib/seoRules": typeof lib_seoRules;
   "lib/settings": typeof lib_settings;
   "lib/slug": typeof lib_slug;
+  looks: typeof looks;
   orders: typeof orders;
   products: typeof products;
   seed: typeof seed;

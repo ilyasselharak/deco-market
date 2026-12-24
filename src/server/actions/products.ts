@@ -14,7 +14,7 @@ import type { ProductStatus } from "@/lib/types";
 import { ok, toActionError, UserFacingError, type ActionResult } from "./result";
 
 const cents = (v: number | null | undefined) => (v == null || v === 0 ? null : toCentimes(v));
-const IMAGE_PREFIX = "market-electro/products/";
+const IMAGE_PREFIX = "deco-casa/products/";
 
 export async function saveProduct(id: string | null, input: ProductFormInput): Promise<ActionResult<{ id: string; slug: string }>> {
   try {
@@ -45,6 +45,9 @@ export async function saveProduct(id: string | null, input: ProductFormInput): P
         specs: data.specs,
         metaTitle: data.metaTitle ?? null,
         metaDescription: data.metaDescription ?? null,
+        finishes: data.finishes,
+        installation: data.installation ?? null,
+        styles: data.styles,
         images: data.images.map((img) => ({
           key: img.key,
           alt: img.alt?.trim() || undefined,

@@ -1,7 +1,7 @@
 // Cloudinary REST helpers using only fetch + Web Crypto, so they run in Convex and in Next.js.
 // Env: CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET.
 
-export const CLOUDINARY_ROOT = "market-electro";
+export const CLOUDINARY_ROOT = "deco-casa";
 
 function config() {
   const cloud = process.env.CLOUDINARY_CLOUD_NAME;

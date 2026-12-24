@@ -9,6 +9,7 @@ import { splitSpecs } from "./lib/description";
 import { buildSearchText } from "./lib/products";
 import { slugify } from "./lib/slug";
 import { categorySlugFor } from "./lib/categoryRules";
+import { extractDecor } from "./lib/decor";
 import { logMovement } from "./products";
 
 /**
@@ -162,6 +163,8 @@ export const createClone = internalMutation({
     const compareAtPrice = p.compareAtPrice ? Math.round(p.compareAtPrice * 100) : undefined;
     const stock = remoteStock(p);
     const text = splitSpecs(p.description);
+    // Finish and built-in are read from the name and specs only; unknown stays empty (Admin can fill it).
+    const decor = extractDecor({ name: p.name, specs: text.specs });
     const fields = {
       name: p.name.slice(0, 160),
       slug: await unique(slugify(p.name || p.slug) || "produit", "by_slug"),
@@ -175,6 +178,8 @@ export const createClone = internalMutation({
       isFeatured: false,
       warrantyMonths: warrantyMonths(p.warranty),
       specs: text.specs,
+      finishes: decor.finishes.length ? decor.finishes : undefined,
+      installation: decor.installation ?? undefined,
       brandId,
       categoryId,
       images: images.map((i) => ({ ...i, alt: p.name.slice(0, 160) })),

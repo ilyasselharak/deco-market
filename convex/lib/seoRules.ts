@@ -74,13 +74,12 @@ export type SeoSettingsValues = {
 
 /**
  * Defaults reproduce what the site already published before the SEO module existed.
- * Shipping/return values match the "Livraison & retours" page (24–72 h, 7 days). Return fees and
- * method are left empty because the published policy does not state them yet.
+ * Shipping and return structured data stay off until the shop states its delays and policy.
  */
 export const DEFAULT_SEO: SeoSettingsValues = {
-  siteName: "Market Electro",
-  defaultTitle: "Market Electro : électroménager au Maroc selon votre budget",
-  defaultDescription: "Dites combien vous voulez mettre et pour quelle pièce : Market Electro propose des combinaisons d'électroménager qui tiennent dans votre budget. Prix du jour en dirhams, paiement à la livraison.",
+  siteName: "Deco Casa",
+  defaultTitle: "Deco Casa : l'électroménager choisi pièce par pièce",
+  defaultDescription: "Des cuisines, une buanderie, un salon et une chambre mis en scène : touchez un appareil pour voir son prix, ou mettez toute l'ambiance au panier. Prix en dirhams, paiement à la livraison.",
   defaultKeywords: "",
   canonicalBaseUrl: "",
   robotsIndex: true,
@@ -104,8 +103,8 @@ export const DEFAULT_SEO: SeoSettingsValues = {
   homeOgTitle: "",
   homeOgDescription: "",
   homeOgImageKey: "",
-  defaultTitleAr: "سمبيلا هوم: أجهزة منزلية في المغرب حسب ميزانيتك",
-  defaultDescriptionAr: "حدد ميزانيتك وحجم أسرتك لتحصل على لائحة أجهزة متوفرة بثمن اليوم. توصيل إلى جميع مدن المغرب ودفع عند الاستلام.",
+  defaultTitleAr: "ديكو كازا: أجهزة منزلية تختارها غرفة بغرفة",
+  defaultDescriptionAr: "مطابخ وغرفة غسيل وصالون وغرفة نوم معروضة كديكور: المس جهازاً لترى ثمنه، أو أضف الديكور كاملاً إلى السلة. الأثمنة بالدرهم والدفع عند الاستلام.",
   defaultKeywordsAr: "",
   ogTitleAr: "",
   ogDescriptionAr: "",

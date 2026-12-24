@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Anybody, Readex_Pro } from "next/font/google";
+import { IBM_Plex_Sans_Arabic, Reem_Kufi } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { VercelAnalytics } from "@/components/vercel-analytics";
 import { I18nProvider } from "@/i18n/client";
@@ -11,10 +11,10 @@ import { getStorefront } from "@/server/queries/storefront";
 import { isHex } from "@/lib/storefront";
 import "../globals.css";
 
-// Anybody (variable width) for signs and figures; Readex Pro for text, Latin and Arabic alike.
-// Arabic glyphs missing from Anybody fall through to Readex Pro (see the stacks in globals.css).
-const display = Anybody({ variable: "--font-display-face", axes: ["wdth"], subsets: ["latin"], display: "swap" });
-const body = Readex_Pro({ variable: "--font-body", subsets: ["latin", "arabic"], display: "swap" });
+// Reem Kufi (geometric Kufi, Latin and Arabic) for headings; IBM Plex Sans Arabic for text, which
+// draws both scripts with the same weight, so a French page and its Arabic twin read alike.
+const display = Reem_Kufi({ variable: "--font-display-face", subsets: ["latin", "arabic"], display: "swap" });
+const body = IBM_Plex_Sans_Arabic({ variable: "--font-body", weight: ["400", "500", "600", "700"], subsets: ["latin", "arabic"], display: "swap" });
 
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
@@ -43,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#ffe24a",
+  themeColor: "#0f5b4e",
   width: "device-width",
   initialScale: 1,
 };

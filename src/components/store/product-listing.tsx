@@ -1,5 +1,5 @@
 import { ProductGrid } from "@/components/store/product-card";
-import { ActiveFilters, EmptyResults, FilterBar, FilterColumn } from "@/components/store/listing-filters";
+import { ActiveFilters, EmptyResults, FilterBar, FilterColumn, type DecorLock } from "@/components/store/listing-filters";
 import { PaginationNav } from "@/components/store/pagination-nav";
 import { JsonLd } from "@/components/shared/json-ld";
 import { localizePath, localName } from "@/i18n/config";
@@ -8,13 +8,13 @@ import { itemListJsonLd } from "@/lib/seo";
 import type { ListingResult } from "@/server/queries/catalog";
 import { getSeoSettings } from "@/server/queries/seo";
 
-export async function ProductListing({ result, basePath, searchParams, hideBrands, hideSale }: { result: ListingResult; basePath: string; searchParams: Record<string, string | string[] | undefined>; hideBrands?: boolean; hideSale?: boolean }) {
+export async function ProductListing({ result, basePath, searchParams, hideBrands, hideSale, lock }: { result: ListingResult; basePath: string; searchParams: Record<string, string | string[] | undefined>; hideBrands?: boolean; hideSale?: boolean; lock?: DecorLock }) {
   const [seo, locale] = await Promise.all([getSeoSettings(), getLocale()]);
   return (
     <div className="lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)] lg:gap-10 lg:pt-5">
-      <FilterColumn facets={result.facets} hideBrands={hideBrands} hideSale={hideSale} />
+      <FilterColumn facets={result.facets} hideBrands={hideBrands} hideSale={hideSale} lock={lock} />
       <div className="min-w-0">
-      <FilterBar total={result.total} facets={result.facets} hideBrands={hideBrands} hideSale={hideSale} />
+      <FilterBar total={result.total} facets={result.facets} hideBrands={hideBrands} hideSale={hideSale} lock={lock} />
       <ActiveFilters brands={result.facets.brands} />
       <div className="pt-5">
         {result.items.length ? (

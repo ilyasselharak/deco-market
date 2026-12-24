@@ -3,10 +3,11 @@ import { getActiveBrands, getSitemapData } from "@/server/queries/catalog";
 import { getSeoSettings } from "@/server/queries/seo";
 import { STATIC_PAGES } from "@/lib/content/pages";
 import { imageUrl } from "@/lib/images";
-import { budgetPath, LANDING_AMOUNTS, ROOM_SLUGS } from "@/lib/budget/rooms";
+import { MIN_INDEXABLE } from "@convex/lib/decor";
+import { getDecorLandings, getLookSitemap, getLooks } from "@/server/queries/looks";
 import { urlFor, type SeoSettings } from "@/lib/seo";
 
-export const SITEMAP_SECTIONS = ["pages", "budgets", "categories", "products", "brands"] as const;
+export const SITEMAP_SECTIONS = ["pages", "looks", "deco", "categories", "products", "brands"] as const;
 export type SitemapSection = (typeof SITEMAP_SECTIONS)[number];
 
 /** `loc` is the French (default) URL; the Arabic twin is emitted alongside with hreflang links. */
@@ -31,15 +32,22 @@ export async function sitemapEntries(section: SitemapSection): Promise<Entry[]> 
     case "pages":
       return [
         { loc: urlFor("/", seo), lastmod: catalogUpdated, changefreq: "daily", priority: 1 },
+        { loc: urlFor("/ambiances", seo), lastmod: catalogUpdated, changefreq: "daily", priority: 0.9 },
         { loc: urlFor("/promotions", seo), lastmod: catalogUpdated, changefreq: "daily", priority: 0.8 },
         { loc: urlFor("/recherche", seo), lastmod: catalogUpdated, changefreq: "daily", priority: 0.6 },
         ...(seo.sitemapIncludeStaticPages
           ? Object.keys(STATIC_PAGES).map((p) => ({ loc: urlFor(`/${p}`, seo), changefreq: "yearly", priority: 0.3 }))
           : []),
       ];
-    case "budgets":
-      // The indexable budget landing pages: common amounts × rooms (/budget/5000/cuisine).
-      return LANDING_AMOUNTS.flatMap((a) => ROOM_SLUGS.map((r) => ({ loc: urlFor(budgetPath(a, r), seo), lastmod: catalogUpdated, changefreq: "daily", priority: 0.85 })));
+    case "looks": {
+      // Same rule as the look page: indexable with 2 appliances or more.
+      const [slugs, looks] = await Promise.all([getLookSitemap(), getLooks()]);
+      const enough = new Set(looks.filter((l) => l.hotspots.length >= MIN_INDEXABLE).map((l) => l.slug));
+      return slugs.filter((l) => enough.has(l.slug)).map((l) => ({ loc: urlFor(`/ambiance/${l.slug}`, seo), lastmod: Math.max(l.updatedAt, catalogUpdated ?? 0), changefreq: "weekly", priority: 0.85 }));
+    }
+    case "deco":
+      // Decor landing pages (/deco/cuisine-inox) with enough products to be indexed.
+      return (await getDecorLandings()).filter((l) => l.count >= MIN_INDEXABLE).map((l) => ({ loc: urlFor(`/deco/${l.key}`, seo), lastmod: l.updatedAt, changefreq: "weekly", priority: 0.75 }));
     case "categories":
       return data.categories
         .filter((c) => !c.noindex && selfCanonical(seo, `/categorie/${c.slug}`, c.canonicalUrl))

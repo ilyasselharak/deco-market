@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Link, useI18n } from "@/i18n/client";
+import { FinishSwatch } from "@/components/looks/finish-swatch";
 import { fmt, plural } from "@/i18n/fmt";
 import { formatPrice } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -19,9 +20,11 @@ type Facets = ListingResult["facets"];
 type UrlState = ReturnType<typeof useUrlState>;
 
 const SORTS = ["pertinence", "meilleures-ventes", "nouveautes", "prix-asc", "prix-desc"] as const;
-const FILTER_KEYS = ["marque", "min", "max", "stock", "promo"] as const;
+const FILTER_KEYS = ["marque", "min", "max", "stock", "promo", "finition", "style", "pose"] as const;
 const CLEAR = Object.fromEntries(FILTER_KEYS.map((k) => [k, null]));
-const BUDGETS = [300, 500, 1000, 1500, 2000, 3000, 4000, 5000, 7000, 10000];
+const PRICE_STEPS = [300, 500, 1000, 1500, 2000, 3000, 4000, 5000, 7000, 10000];
+/** Decor filters a page can lock (a landing page fixes its finish, and maybe the built-in pose). */
+export type DecorLock = { finish?: boolean; installation?: boolean };
 
 function useUrlState() {
   const router = useRouter();
@@ -47,8 +50,8 @@ function PriceFilter({ facets, state, onDone }: { facets: Facets; state: UrlStat
   const { sp, update } = state;
   const [min, setMin] = useState(sp.get("min") ?? "");
   const [max, setMax] = useState(sp.get("max") ?? "");
-  // Four budgets spread over what this page really sells.
-  const useful = BUDGETS.filter((b) => b * 100 >= facets.minPrice && b * 100 < facets.maxPrice);
+  // Four price caps spread over what this page really sells.
+  const useful = PRICE_STEPS.filter((b) => b * 100 >= facets.minPrice && b * 100 < facets.maxPrice);
   const step = Math.max(1, Math.ceil(useful.length / 4));
   const budgets = useful.filter((_, i) => i % step === 0).slice(0, 4);
   const chip = (on: boolean) => cn("h-11 whitespace-nowrap rounded-full px-1 text-[13px] font-medium", on ? "bg-ink text-ink-foreground" : "bg-pale hover:bg-secondary");
@@ -102,6 +105,40 @@ function BrandFilter({ facets, state, className }: { facets: Facets; state: UrlS
   );
 }
 
+/** Finish, style and built-in/free-standing: one choice each, counted on what the page shows. */
+function DecorFilters({ facets, state, lock, heading: Heading = "h2" }: { facets: Facets; state: UrlState; lock?: DecorLock; heading?: "h2" | "h3" }) {
+  const { t } = useI18n();
+  const { sp, update } = state;
+  const chip = (on: boolean) => cn("inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-3 text-[15px] font-medium transition-colors", on ? "border-ink bg-ink text-ink-foreground" : "border-ink/15 bg-white hover:border-ink");
+  const groups = [
+    !lock?.finish && facets.finishes.length ? { key: "finition", title: t.decor.finishLabel, items: facets.finishes.map((f) => ({ ...f, label: t.decor.finishes[f.value as keyof typeof t.decor.finishes] ?? f.value, swatch: true })) } : null,
+    facets.styles.length ? { key: "style", title: t.decor.styleLabel, items: facets.styles.map((f) => ({ ...f, label: t.decor.styles[f.value as keyof typeof t.decor.styles] ?? f.value, swatch: false })) } : null,
+    !lock?.installation && facets.installations.length ? { key: "pose", title: t.decor.installationLabel, items: facets.installations.map((f) => ({ ...f, label: t.decor.installations[f.value as keyof typeof t.decor.installations] ?? f.value, swatch: false })) } : null,
+  ].filter((g): g is NonNullable<typeof g> => Boolean(g));
+  return (
+    <>
+      {groups.map((g) => (
+        <section key={g.key}>
+          <Heading className="mb-2 text-lg font-semibold">{g.title}</Heading>
+          <ul className="flex flex-wrap gap-2">
+            {g.items.map((it) => {
+              const on = sp.get(g.key) === it.value;
+              return (
+                <li key={it.value}>
+                  <button type="button" aria-pressed={on} className={chip(on)} onClick={() => update({ [g.key]: on ? null : it.value })}>
+                    {it.swatch ? <FinishSwatch finish={it.value} /> : null}
+                    {it.label} <span className={cn("price text-sm", on ? "text-ink-foreground/75" : "text-muted-foreground")}>{it.count}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
 function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick} className={cn("inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[15px] font-medium transition-colors", on ? "bg-ink text-ink-foreground" : "bg-pale hover:bg-secondary")}>
@@ -111,7 +148,7 @@ function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; c
 }
 
 /** Desktop: every filter open beside the products, nothing to unfold. */
-export function FilterColumn({ facets, hideBrands, hideSale }: { facets: Facets; hideBrands?: boolean; hideSale?: boolean }) {
+export function FilterColumn({ facets, hideBrands, hideSale, lock }: { facets: Facets; hideBrands?: boolean; hideSale?: boolean; lock?: DecorLock }) {
   const { t } = useI18n();
   const state = useUrlState();
   const { sp, update } = state;
@@ -123,6 +160,7 @@ export function FilterColumn({ facets, hideBrands, hideSale }: { facets: Facets;
   return (
     <aside className="hidden lg:block" aria-label={t.listing.filters}>
       <div className="sticky top-24 max-h-[calc(100dvh-7rem)] space-y-6 overflow-y-auto pb-4 pe-2 xl:top-36 xl:max-h-[calc(100dvh-10rem)]">
+        <DecorFilters facets={facets} state={state} lock={lock} />
         {facets.maxPrice > 0 ? <section><h2 className="mb-3 text-lg font-semibold">{t.listing.budget}</h2><PriceFilter key={`${sp.get("min")}-${sp.get("max")}`} facets={facets} state={state} /></section> : null}
         <section><h2 className="mb-1.5 text-lg font-semibold">{t.listing.availability}</h2><div className="-mx-2">{check("stock", t.listing.inStockOnly)}{hideSale ? null : check("promo", t.listing.onSale)}</div></section>
         {!hideBrands && facets.brands.length > 1 ? <section><h2 className="mb-1.5 text-lg font-semibold">{t.listing.brands}</h2><BrandFilter facets={facets} state={state} className="-mx-2" /></section> : null}
@@ -132,7 +170,7 @@ export function FilterColumn({ facets, hideBrands, hideSale }: { facets: Facets;
 }
 
 /** Result count and sorting. Under the desktop width the filters open from here. */
-export function FilterBar({ total, facets, hideBrands, hideSale }: { total: number; facets: Facets; hideBrands?: boolean; hideSale?: boolean }) {
+export function FilterBar({ total, facets, hideBrands, hideSale, lock }: { total: number; facets: Facets; hideBrands?: boolean; hideSale?: boolean; lock?: DecorLock }) {
   const { t, locale } = useI18n();
   const state = useUrlState();
   const { sp, update, pending } = state;
@@ -165,6 +203,12 @@ export function FilterBar({ total, facets, hideBrands, hideSale }: { total: numb
               <PopoverContent align="start" className="w-72 rounded-md p-2"><BrandFilter facets={facets} state={state} className="max-h-80 overflow-y-auto" /></PopoverContent>
             </Popover>
           ) : null}
+          {facets.finishes.length || facets.styles.length || facets.installations.length ? (
+            <Popover>
+              <PopoverTrigger className={trigger(Boolean(sp.get("finition") || sp.get("style") || sp.get("pose")))}>{t.decor.finishLabel} / {t.decor.styleLabel} <ChevronDown className="size-4" aria-hidden /></PopoverTrigger>
+              <PopoverContent align="start" className="w-96 space-y-4 rounded-md p-4"><DecorFilters facets={facets} state={state} lock={lock} heading="h3" /></PopoverContent>
+            </Popover>
+          ) : null}
           {toggles}
         </div>
         <Sheet>
@@ -178,6 +222,7 @@ export function FilterBar({ total, facets, hideBrands, hideSale }: { total: numb
             </SheetHeader>
             <div className="flex-1 space-y-6 overflow-y-auto px-5 py-4">
               <div className="flex flex-wrap gap-2">{toggles}</div>
+              <DecorFilters facets={facets} state={state} lock={lock} heading="h3" />
               <section><h3 className="mb-3 font-semibold">{t.listing.budget}</h3><PriceFilter facets={facets} state={state} /></section>
               {showBrands ? <section><h3 className="mb-2 font-semibold">{t.listing.brands}</h3><BrandFilter facets={facets} state={state} /></section> : null}
             </div>
@@ -211,6 +256,12 @@ export function ActiveFilters({ brands }: { brands: { slug: string; name: string
     chips.push({ label: brands.find((b) => b.slug === slug)?.name ?? slug, clear: { marque: selected.filter((s) => s !== slug).join(",") || null } });
   }
   if (sp.get("min") || sp.get("max")) chips.push({ label: `${sp.get("min") ?? "0"} – ${sp.get("max") ?? "∞"} ${t.common.currency}`, clear: { min: null, max: null } });
+  const finish = sp.get("finition");
+  if (finish) chips.push({ label: t.decor.finishes[finish as keyof typeof t.decor.finishes] ?? finish, clear: { finition: null } });
+  const style = sp.get("style");
+  if (style) chips.push({ label: t.decor.styles[style as keyof typeof t.decor.styles] ?? style, clear: { style: null } });
+  const pose = sp.get("pose");
+  if (pose) chips.push({ label: t.decor.installations[pose as keyof typeof t.decor.installations] ?? pose, clear: { pose: null } });
   if (sp.get("stock")) chips.push({ label: t.listing.inStockOnly, clear: { stock: null } });
   if (sp.get("promo")) chips.push({ label: t.listing.onSale, clear: { promo: null } });
   if (!chips.length) return null;

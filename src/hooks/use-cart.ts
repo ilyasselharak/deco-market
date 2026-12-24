@@ -68,7 +68,7 @@ export const useCart = create<CartState>()(
         })),
     }),
     {
-      name: "me-cart",
+      name: "dc-cart",
       version: 1,
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({ lines: s.lines }),

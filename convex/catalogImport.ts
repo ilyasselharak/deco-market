@@ -4,17 +4,20 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation } from "./_generated/server";
 import { categorySlugFor } from "./lib/categoryRules";
+import { extractDecor } from "./lib/decor";
+import { DEMO_LOOKS } from "./lib/demoLooks";
 import { buildSearchText } from "./lib/products";
 import { slugify } from "./lib/slug";
 
 /**
- * 1. Categories (by room) — safe to run again, never overwrites what was edited in Admin:
+ * 1. Categories (grouped by room) — safe to run again, never overwrites what was edited in Admin:
  *      npx convex run catalogImport:taxonomy
  * 2. LOCAL demo products only, from Electro Darna's PUBLIC storefront query (read only, no key):
  *      npx convex run catalogImport:demoSeed
  *    Products are marked `demoSeed: true`, keep Electro Darna's photo URLs (hotlinked, fine on a laptop),
  *    and are refused on a deployment whose SITE_URL is not localhost (unless ALLOW_DEMO_SEED=1).
- *    Remove them before going live:  npx convex run catalogImport:removeDemo
+ *    It also creates the demo looks (convex/lib/demoLooks.ts), marked `demoSeed: true` too.
+ *    Remove both before going live:  npx convex run catalogImport:removeDemo
  * Real products come from the Electro Darna link instead (convex/electrodarna.ts, Admin → Electro Darna).
  */
 
@@ -76,6 +79,8 @@ export const insertDemo = internalMutation({
       let slug = slugify(p.name).slice(0, 90) || sku.toLowerCase();
       if (await ctx.db.query("products").withIndex("by_slug", (q) => q.eq("slug", slug)).first()) slug = `${slug}-${sku.slice(-4).toLowerCase()}`;
       const price = Math.round(p.price * 100);
+      // Finish and built-in from the product's own name only; unknown stays empty.
+      const decor = extractDecor({ name: p.name });
       const compare = p.compareAtPrice ? Math.round(p.compareAtPrice * 100) : undefined;
       const fields = {
         name: p.name.trim().slice(0, 160),
@@ -90,6 +95,8 @@ export const insertDemo = internalMutation({
         status: "ACTIVE" as const,
         isFeatured: false,
         specs: [],
+        finishes: decor.finishes.length ? decor.finishes : undefined,
+        installation: decor.installation ?? undefined,
         categoryId: category?._id,
         brandId,
         images: p.image ? [{ key: p.image, alt: (p.imageAlt || p.name).slice(0, 160) }] : [],
@@ -112,7 +119,7 @@ function demoAllowed() {
 
 export const demoSeed = internalAction({
   args: {},
-  handler: async (ctx): Promise<{ categories: number; fetched: number; skippedVariants: number; added: number; uncategorized: number }> => {
+  handler: async (ctx): Promise<{ categories: number; fetched: number; skippedVariants: number; added: number; uncategorized: number; looks: number }> => {
     if (!demoAllowed()) throw new Error("Demo seed refused: SITE_URL is not localhost. Real products come from the Electro Darna link.");
     const { added: categories } = await ctx.runMutation(internal.catalogImport.taxonomy, {});
     const res = await fetch(PUBLIC_STOREFRONT, {
@@ -132,14 +139,68 @@ export const demoSeed = internalAction({
       added += r.added;
       uncategorized += r.uncategorized;
     }
-    return { categories, fetched: all.length, skippedVariants: all.length - items.length, added, uncategorized };
+    const { looks } = await ctx.runMutation(internal.catalogImport.seedLooks, {});
+    return { categories, fetched: all.length, skippedVariants: all.length - items.length, added, uncategorized, looks };
   },
 });
 
-/** Deletes every demo product (and its stock movements). Run before going live. */
+const plainText = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * Demo looks (LOCAL only): each slot takes an ACTIVE, in-stock demo product of its category,
+ * ranked by what its name says (`prefer`, `avoid`, the look's finish). Skips looks that exist.
+ */
+export const seedLooks = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const categories = new Map((await ctx.db.query("categories").collect()).map((c) => [c.slug, c._id as string]));
+    const products = (await ctx.db.query("products").withIndex("by_status", (q) => q.eq("status", "ACTIVE")).collect()).filter((p) => p.demoSeed && p.stock > 0 && p.images.length);
+    const used = new Set<string>();
+    let looks = 0;
+    for (const [position, look] of DEMO_LOOKS.entries()) {
+      if (await ctx.db.query("looks").withIndex("by_slug", (q) => q.eq("slug", look.slug)).first()) continue;
+      const hotspots: { id: string; productId: Id<"products">; x: number; y: number; w: number }[] = [];
+      for (const [i, slot] of look.slots.entries()) {
+        const catId = categories.get(slot.category);
+        const score = (p: (typeof products)[number]) => {
+          const name = plainText(p.name);
+          let n = 0;
+          if (slot.prefer && new RegExp(slot.prefer).test(name)) n += 4;
+          if (slot.avoid && new RegExp(slot.avoid).test(name)) n -= 10;
+          if (look.finish && (p.finishes ?? []).includes(look.finish)) n += 3;
+          if (used.has(p._id)) n -= 2;
+          return n;
+        };
+        const pick = products
+          .filter((p) => p.categoryId === catId && !hotspots.some((h) => h.productId === p._id))
+          .sort((a, b) => score(b) - score(a) || a.price - b.price)[0];
+        if (!pick) continue;
+        used.add(pick._id);
+        hotspots.push({ id: `h${i + 1}`, productId: pick._id, x: slot.x, y: slot.y, w: slot.w });
+      }
+      if (!hotspots.length) continue;
+      await ctx.db.insert("looks", {
+        slug: look.slug, title: look.title, titleAr: look.titleAr, style: look.style, finish: look.finish,
+        intro: look.intro, introAr: look.introAr,
+        background: { kind: "illustration", id: look.illustration },
+        hotspots, position, isActive: true, demoSeed: true, updatedAt: Date.now(),
+      });
+      looks++;
+    }
+    return { looks };
+  },
+});
+
+/** Deletes every demo product (and its stock movements) and every demo look. Run before going live. */
 export const removeDemo = internalMutation({
   args: {},
   handler: async (ctx) => {
+    let looks = 0;
+    for (const l of await ctx.db.query("looks").collect()) {
+      if (!l.demoSeed) continue;
+      await ctx.db.delete(l._id);
+      looks++;
+    }
     let removed = 0;
     for (const p of await ctx.db.query("products").collect()) {
       if (!p.demoSeed) continue;
@@ -147,6 +208,12 @@ export const removeDemo = internalMutation({
       await ctx.db.delete(p._id);
       removed++;
     }
-    return { removed };
+    // A look of the owner that pointed at a demo product keeps its other points.
+    for (const l of await ctx.db.query("looks").collect()) {
+      const hotspots = [];
+      for (const h of l.hotspots) if (await ctx.db.get(h.productId)) hotspots.push(h);
+      if (hotspots.length !== l.hotspots.length) await ctx.db.patch(l._id, { hotspots, isActive: hotspots.length ? l.isActive : false, updatedAt: Date.now() });
+    }
+    return { removed, looks };
   },
 });

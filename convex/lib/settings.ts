@@ -3,8 +3,8 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 /** Contact details are unknown until Admin → Paramètres is filled: empty values are hidden on the site. */
 export const DEFAULT_SETTINGS = {
-  storeName: "Market Electro",
-  tagline: "La maison équipée, au budget près",
+  storeName: "Deco Casa",
+  tagline: "L’électroménager vu dans la pièce",
   phone: "",
   whatsapp: "",
   email: "",

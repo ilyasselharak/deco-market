@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FINISHES, INSTALLATIONS, STYLES } from "@convex/lib/decor";
 import { imageInputSchema, optionalText, priceDirhams, slugSchema } from "./common";
 
 export const specSchema = z.object({
@@ -36,6 +37,10 @@ export const productFormSchema = z
     images: z.array(imageInputSchema).max(15),
     metaTitle: optionalText(70),
     metaDescription: optionalText(170),
+    /** Decor: finish/colour and built-in read from the name (editable), style chosen by the owner. */
+    finishes: z.array(z.enum(FINISHES)).max(FINISHES.length).default([]),
+    installation: z.enum(INSTALLATIONS).nullable().optional(),
+    styles: z.array(z.enum(STYLES)).max(STYLES.length).default([]),
   })
   .refine((d) => d.compareAtPrice == null || d.compareAtPrice === 0 || d.compareAtPrice > d.price, {
     message: "Le prix barré doit être supérieur au prix de vente",
@@ -74,5 +79,5 @@ export const uploadRequestSchema = z.object({
   filename: z.string().max(200),
   contentType: z.enum(["image/jpeg", "image/png", "image/webp", "image/avif"]),
   size: z.number().int().positive().max(10 * 1024 * 1024, "Image trop volumineuse (10 Mo max)"),
-  scope: z.enum(["products", "categories", "brands", "seo", "banners"]),
+  scope: z.enum(["products", "categories", "brands", "seo", "banners", "looks"]),
 });

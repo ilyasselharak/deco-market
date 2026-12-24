@@ -24,7 +24,7 @@ describe("forbiddenUserField", () => {
 
 describe("trustedOriginsFrom", () => {
   it("uses SITE_URL plus the extra origins, without duplicates or trailing slashes", () => {
-    expect(trustedOriginsFrom("https://www.market-electro.ma/", "https://market-electro.ma, https://www.market-electro.ma")).toEqual(["https://www.market-electro.ma", "https://market-electro.ma"]);
+    expect(trustedOriginsFrom("https://www.deco-casa.ma/", "https://deco-casa.ma, https://www.deco-casa.ma")).toEqual(["https://www.deco-casa.ma", "https://deco-casa.ma"]);
   });
   it("drops empty or malformed values", () => {
     expect(trustedOriginsFrom(undefined, " ,not a url,https://ok.ma/path")).toEqual([]);

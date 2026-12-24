@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { cleanFinishes } from "./decor";
 import { factsOf } from "./facts";
 
 type Ctx = QueryCtx | MutationCtx;
@@ -51,6 +52,8 @@ export function makeCardLoader(ctx: Ctx) {
       brand: brand ? { name: brand.name, slug: brand.slug } : null,
       category: category?.slug ?? null,
       facts,
+      finishes: cleanFinishes(p.finishes),
+      installation: p.installation ?? null,
       images: p.images.slice(0, 2).map((i) => ({ key: i.key, alt: i.alt ?? null, altAr: i.altAr ?? null, width: i.width ?? null, height: i.height ?? null })),
     };
   };

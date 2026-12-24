@@ -1,5 +1,5 @@
 /**
- * Categories of the shop, grouped by room (the top level = a room of the budget search).
+ * Categories of the shop, grouped by room (the top level = a room of the house).
  * Read by convex/catalogImport.ts:taxonomy (creates what is missing, never overwrites Admin edits).
  * Texts stay factual: what the category holds and how to choose, no promises.
  */

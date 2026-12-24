@@ -39,6 +39,7 @@ export async function Footer() {
   const social = ([["Facebook", settings.facebookUrl], ["Instagram", settings.instagramUrl], ["TikTok", settings.tiktokUrl]] as const).filter(([, url]) => url);
   return (
     <footer className="bg-lilas text-[15px]">
+      <div className="zellige-band" aria-hidden />
       <div className="container-page grid gap-x-10 py-10 md:grid-cols-2 md:gap-y-10 md:py-14 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div className="pb-6 md:pb-0">
           <Logo />
@@ -50,7 +51,7 @@ export async function Footer() {
         </Column>
         <Column title={t.footer.help}>
           <ul>
-            {[["/suivi-commande", t.footer.trackOrder], ["/livraison-retours", t.footer.shipping], ["/promotions", t.header.promotions], ["/budget/10000/toute-la-maison", t.budget.short]].map(([href, label]) => <li key={href}><Link href={href} className={link}>{label}</Link></li>)}
+            {[["/suivi-commande", t.footer.trackOrder], ["/livraison-retours", t.footer.shipping], ["/promotions", t.header.promotions], ["/ambiances", t.looks.short]].map(([href, label]) => <li key={href}><Link href={href} className={link}>{label}</Link></li>)}
           </ul>
         </Column>
         <Column title={t.brand.name}>

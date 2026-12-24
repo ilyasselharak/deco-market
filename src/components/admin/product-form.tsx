@@ -18,6 +18,8 @@ import { ImageManager } from "@/components/admin/image-manager";
 import { productFormSchema, type ProductFormInput, type ProductFormValues } from "@/lib/validators/catalog";
 import { saveProduct } from "@/server/actions/products";
 import { cn, slugify } from "@/lib/utils";
+import { extractDecor, FINISHES, STYLES } from "@convex/lib/decor";
+import { fr } from "@/i18n/dictionaries/fr";
 
 type Option = { id: string; name: string };
 const NONE = "__none__";
@@ -159,8 +161,8 @@ export function ProductForm({ productId, initial, categories, brands }: { produc
               <Field label="Méta-description" error={errors.metaDescription?.message} hint={`${(metaDescription ?? "").length}/170`}><Textarea rows={3} {...register("metaDescription")} /></Field>
               <div className="rounded-xl border bg-background p-4">
                 <p className="text-xs text-muted-foreground">Aperçu Google</p>
-                <p className="mt-1 truncate text-lg text-[#1a0dab] dark:text-[#8ab4f8]">{metaTitle || `${name || "Nom du produit"} — Prix Maroc`} | Market Electro</p>
-                <p className="truncate text-xs text-[#006621] dark:text-[#bdc1c6]">market-electro.ma › produit › {slug}</p>
+                <p className="mt-1 truncate text-lg text-[#1a0dab] dark:text-[#8ab4f8]">{metaTitle || `${name || "Nom du produit"} — Prix Maroc`} | Deco Casa</p>
+                <p className="truncate text-xs text-[#006621] dark:text-[#bdc1c6]">deco-casa.ma › produit › {slug}</p>
                 <p className="line-clamp-2 text-sm text-muted-foreground">{metaDescription || shortDescription || "La description sera générée automatiquement à partir du résumé et du prix."}</p>
               </div>
             </CardContent>
@@ -189,6 +191,71 @@ export function ProductForm({ productId, initial, categories, brands }: { produc
               {productId && initial.status === "ACTIVE" ? (
                 <Link href={`/produit/${initial.slug}`} target="_blank" className="flex items-center gap-1.5 text-sm text-brand-strong hover:underline">Voir en boutique <ExternalLink className="size-3.5" /></Link>
               ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Déco</CardTitle>
+              <CardDescription>Finition et pose : seulement ce que le nom ou la fiche dit. Vide = inconnu. Le style est votre choix.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const d = extractDecor({ name: name ?? "", specs: form.getValues("specs") });
+                  setValue("finishes", d.finishes, { shouldDirty: true });
+                  setValue("installation", d.installation, { shouldDirty: true });
+                  toast.message(d.finishes.length || d.installation ? `Lu dans le nom : ${[...d.finishes.map((f) => fr.decor.finishes[f]), d.installation ? fr.decor.installations[d.installation] : ""].filter(Boolean).join(", ")}` : "Le nom et la fiche ne disent ni la couleur ni la pose.");
+                }}
+              >
+                <Wand2 /> Lire depuis le nom
+              </Button>
+              <Controller control={control} name="finishes" render={({ field }) => (
+                <fieldset>
+                  <legend className="mb-1.5 text-sm font-medium">Finition / couleur</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {FINISHES.map((f) => {
+                      const on = (field.value ?? []).includes(f);
+                      return (
+                        <button key={f} type="button" aria-pressed={on} onClick={() => field.onChange(on ? (field.value ?? []).filter((x) => x !== f) : FINISHES.filter((x) => x === f || (field.value ?? []).includes(x)))} className={cn("h-8 rounded-full border px-3 text-sm", on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
+                          {fr.decor.finishes[f]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )} />
+              <Controller control={control} name="installation" render={({ field }) => (
+                <Field label="Pose">
+                  <Select value={field.value || NONE} onValueChange={(v) => field.onChange(v === NONE ? null : v)}>
+                    <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>— Inconnue —</SelectItem>
+                      <SelectItem value="encastrable">Encastrable</SelectItem>
+                      <SelectItem value="pose-libre">Pose libre</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )} />
+              <Controller control={control} name="styles" render={({ field }) => (
+                <fieldset>
+                  <legend className="mb-1.5 text-sm font-medium">Style (votre choix)</legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {STYLES.map((st) => {
+                      const on = (field.value ?? []).includes(st);
+                      return (
+                        <button key={st} type="button" aria-pressed={on} onClick={() => field.onChange(on ? (field.value ?? []).filter((x) => x !== st) : STYLES.filter((x) => x === st || (field.value ?? []).includes(x)))} className={cn("h-8 rounded-full border px-3 text-sm", on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
+                          {fr.decor.styles[st]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">Un produit placé dans une ambiance prend aussi le style de l&apos;ambiance dans les filtres.</p>
+                </fieldset>
+              )} />
             </CardContent>
           </Card>
 
@@ -229,7 +296,7 @@ export function ProductForm({ productId, initial, categories, brands }: { produc
                   </Select>
                 </Field>
               )} />
-              <Field label="Garantie (mois)" error={errors.warrantyMonths?.message}><Input type="number" min="0" {...register("warrantyMonths", { setValueAs: (v) => (v === "" || v == null ? null : Number(v)) })} placeholder="24" /></Field>
+              <Field label="Garantie (mois)" error={errors.warrantyMonths?.message}><Input type="number" min="0" {...register("warrantyMonths", { setValueAs: (v) => (v === "" || v == null ? null : Number(v)) })} placeholder="Vide si inconnue" /></Field>
             </CardContent>
           </Card>
         </div>

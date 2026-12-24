@@ -2,19 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, LayoutDashboard, Package, Settings, ShoppingCart, Tags, Users, Warehouse, Award, ExternalLink, Link2, SearchCheck, Truck, MessageCircleQuestion, LayoutTemplate, Wallet } from "lucide-react";
+import { Boxes, LayoutDashboard, Package, Settings, ShoppingCart, Tags, Users, Warehouse, Award, ExternalLink, Link2, SearchCheck, Truck, MessageCircleQuestion, LayoutTemplate, Sofa, Palette } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/admin", label: "Tableau de bord", icon: LayoutDashboard, exact: true },
   { href: "/admin/orders", label: "Commandes", icon: ShoppingCart, badge: "pending" as const },
   { href: "/admin/vitrine", label: "Vitrine", icon: LayoutTemplate, adminOnly: true },
+  { href: "/admin/ambiances", label: "Ambiances / Looks", icon: Sofa },
   { href: "/admin/products", label: "Produits", icon: Package },
   { href: "/admin/categories", label: "Catégories", icon: Tags },
   { href: "/admin/brands", label: "Marques", icon: Award },
   { href: "/admin/inventory", label: "Stock", icon: Warehouse },
   { href: "/admin/livraison", label: "Livraison & paiement", icon: Truck },
-  { href: "/admin/budget-pages", label: "Pages budget", icon: Wallet, adminOnly: true },
+  { href: "/admin/pages-deco", label: "Pages déco (textes)", icon: Palette, adminOnly: true },
   { href: "/admin/faq", label: "FAQ", icon: MessageCircleQuestion },
   { href: "/admin/seo", label: "SEO", icon: SearchCheck },
   { href: "/admin/electrodarna", label: "Electro Darna", icon: Link2 },
@@ -50,7 +51,7 @@ export function AdminNav({ pendingOrders, isAdmin, onNavigate }: { pendingOrders
         <Link href="/" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/60">
           <ExternalLink className="size-4.5" /> Voir la boutique
         </Link>
-        <span className="flex items-center gap-3 px-3 py-2 text-xs text-muted-foreground"><Boxes className="size-4" /> Market Electro Admin</span>
+        <span className="flex items-center gap-3 px-3 py-2 text-xs text-muted-foreground"><Boxes className="size-4" /> Deco Casa Admin</span>
       </div>
     </nav>
   );

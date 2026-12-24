@@ -36,7 +36,7 @@ export function seoOut(seo: Doc<"categories">["seo"] | Doc<"products">["seo"]): 
  * Records a 301 after a slug change: old path → new path.
  * Re-points older redirects to the new path (no chains) and drops any redirect from the new path (no loops).
  */
-export async function recordSlugRedirect(ctx: MutationCtx, prefix: "/produit" | "/categorie" | "/marque", oldSlug: string, newSlug: string) {
+export async function recordSlugRedirect(ctx: MutationCtx, prefix: "/produit" | "/categorie" | "/marque" | "/ambiance", oldSlug: string, newSlug: string) {
   if (oldSlug === newSlug) return;
   const from = `${prefix}/${oldSlug}`;
   const to = `${prefix}/${newSlug}`;

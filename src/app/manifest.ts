@@ -2,12 +2,12 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Market Electro, électroménager au Maroc",
-    short_name: "Market Electro",
+    name: "Deco Casa, électroménager au Maroc",
+    short_name: "Deco Casa",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#d8ccf6",
+    background_color: "#fbfcfa",
+    theme_color: "#0f5b4e",
     lang: "fr-MA",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
   };

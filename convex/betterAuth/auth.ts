@@ -42,7 +42,7 @@ const guard = (ctx: GenericCtx<DataModel>) => ({
 
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
   ({
-    appName: "Market Electro",
+    appName: "Deco Casa",
     baseURL: process.env.SITE_URL,
     secret: process.env.BETTER_AUTH_SECRET,
     // SITE_URL must be the real public domain in production (https://www.…): with localhost left
