@@ -151,10 +151,11 @@ const plainText = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, 
  * ranked by what its name says (`prefer`, `avoid`, the look's finish). Skips looks that exist.
  */
 export const seedLooks = internalMutation({
-  args: {},
-  handler: async (ctx) => {
+  // imported: build the looks from real imported products (sourceId) instead of demo ones; the looks are then not demo.
+  args: { imported: v.optional(v.boolean()) },
+  handler: async (ctx, { imported }) => {
     const categories = new Map((await ctx.db.query("categories").collect()).map((c) => [c.slug, c._id as string]));
-    const products = (await ctx.db.query("products").withIndex("by_status", (q) => q.eq("status", "ACTIVE")).collect()).filter((p) => p.demoSeed && p.stock > 0 && p.images.length);
+    const products = (await ctx.db.query("products").withIndex("by_status", (q) => q.eq("status", "ACTIVE")).collect()).filter((p) => (imported ? !p.demoSeed && !!p.sourceId : p.demoSeed) && p.stock > 0 && p.images.length);
     const used = new Set<string>();
     let looks = 0;
     for (const [position, look] of DEMO_LOOKS.entries()) {
@@ -183,7 +184,7 @@ export const seedLooks = internalMutation({
         slug: look.slug, title: look.title, titleAr: look.titleAr, style: look.style, finish: look.finish,
         intro: look.intro, introAr: look.introAr,
         background: { kind: "illustration", id: look.illustration },
-        hotspots, position, isActive: true, demoSeed: true, updatedAt: Date.now(),
+        hotspots, position, isActive: true, demoSeed: !imported, updatedAt: Date.now(),
       });
       looks++;
     }
