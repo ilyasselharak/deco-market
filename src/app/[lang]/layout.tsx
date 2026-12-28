@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Arabic, Reem_Kufi } from "next/font/google";
 import { Providers } from "@/components/providers";
+import { GoogleTagManager } from "@/components/google-tag-manager";
 import { VercelAnalytics } from "@/components/vercel-analytics";
 import { I18nProvider } from "@/i18n/client";
 import { dirOf, LANG_TAG, LOCALES } from "@/i18n/config";
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
         </I18nProvider>
         {/* The script only exists on Vercel. */}
         {process.env.VERCEL ? <VercelAnalytics /> : null}
+        <GoogleTagManager />
       </body>
     </html>
   );
